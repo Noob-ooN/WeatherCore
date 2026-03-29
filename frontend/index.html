@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeatherCore — Live Dashboard</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@300;400;600&display=swap');
+
+:root {
+  --bg:      #05070d;
+  --surf:    #0b0f1a;
+  --card:    #0f1625;
+  --border:  #1a2540;
+  --accent:  #0ea5e9;
+  --hot:     #f97316;
+  --green:   #22d3a0;
+  --yellow:  #eab308;
+  --text:    #e2eaf5;
+  --muted:   #4d6080;
+  --red:     #ef4444;
+  --mono:    'JetBrains Mono', monospace;
+  --display: 'Syne', sans-serif;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--display);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* Dot grid bg */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:radial-gradient(circle,rgba(14,165,233,.08) 1px,transparent 1px);
+  background-size:28px 28px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── LOGIN ─────────────────────────────────────────────────────── */
+#login{
+  position:fixed;inset:0;z-index:100;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(5,7,13,.97);
+  transition:opacity .35s;
+}
+#login.gone{opacity:0;pointer-events:none}
+
+.login-box{
+  width:340px;
+  border:1px solid var(--border);
+  border-top:2px solid var(--accent);
+  background:var(--card);
+  padding:2.2rem 1.8rem;
+}
+.login-box h2{
+  font-size:1rem;letter-spacing:.14em;color:var(--accent);
+  font-family:var(--mono);margin-bottom:.3rem;
+}
+.login-box p{font-size:.78rem;color:var(--muted);margin-bottom:1.8rem;font-family:var(--mono);}
+.field{margin-bottom:1rem;}
+.field label{display:block;font-size:.68rem;letter-spacing:.1em;color:var(--muted);margin-bottom:.35rem;font-family:var(--mono);}
+.field input{
+  width:100%;background:var(--surf);border:1px solid var(--border);
+  color:var(--text);font-family:var(--mono);font-size:.88rem;
+  padding:.6rem .8rem;outline:none;transition:border-color .2s;
+}
+.field input:focus{border-color:var(--accent)}
+#login-btn{
+  width:100%;background:var(--accent);color:#000;
+  font-family:var(--mono);font-size:.8rem;letter-spacing:.12em;font-weight:700;
+  border:none;padding:.7rem;cursor:pointer;transition:background .2s;
+}
+#login-btn:hover{background:#0284c7}
+.err{color:var(--red);font-size:.75rem;margin-top:.7rem;font-family:var(--mono);display:none}
+
+/* ── HEADER ─────────────────────────────────────────────────────── */
+header{
+  position:relative;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.85rem 1.8rem;
+  border-bottom:1px solid var(--border);
+  background:rgba(11,15,26,.96);backdrop-filter:blur(8px);
+}
+.logo{font-family:var(--mono);font-size:.95rem;letter-spacing:.15em;}
+.logo em{color:var(--accent);font-style:normal;}
+.hdr-right{display:flex;align-items:center;gap:1.4rem;font-family:var(--mono);font-size:.73rem;}
+.pill{
+  display:flex;align-items:center;gap:.4rem;
+  background:var(--card);border:1px solid var(--border);
+  padding:.25rem .7rem;font-size:.68rem;letter-spacing:.06em;
+}
+.dot{width:7px;height:7px;border-radius:50%;}
+.dot.g{background:var(--green);box-shadow:0 0 7px var(--green);animation:blink 2s infinite;}
+.dot.r{background:var(--red);}
+.dot.y{background:var(--yellow);}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── MAIN GRID ──────────────────────────────────────────────────── */
+main{
+  position:relative;z-index:1;
+  max-width:1260px;margin:0 auto;
+  padding:1.6rem 1.4rem;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  grid-template-rows:auto auto auto;
+  gap:1.2rem;
+}
+
+/* ── CARDS ──────────────────────────────────────────────────────── */
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  padding:1.3rem 1.4rem;
+  position:relative;overflow:hidden;
+}
+.card-lbl{
+  font-family:var(--mono);font-size:.65rem;letter-spacing:.14em;
+  color:var(--muted);text-transform:uppercase;margin-bottom:.7rem;
+}
+.card-val{
+  font-family:var(--mono);font-size:2.8rem;font-weight:700;line-height:1;
+}
+.card-unit{font-size:.95rem;color:var(--muted);margin-left:.2rem;}
+.card-sub{font-size:.75rem;color:var(--muted);margin-top:.4rem;}
+.card-accent::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+}
+.t-card .card-val{color:var(--hot);}      .t-card::before{background:var(--hot);}
+.h-card .card-val{color:var(--accent);}   .h-card::before{background:var(--accent);}
+.p-card .card-val{color:var(--green);}    .p-card::before{background:var(--green);}
+.w-card .card-val{color:var(--yellow);}   .w-card::before{background:var(--yellow);}
+
+/* ── WIDE CARD ──────────────────────────────────────────────────── */
+.wide{grid-column:1/-1;}
+.half{grid-column:span 2;}
+
+/* ── WEATHER HERO ───────────────────────────────────────────────── */
+.hero{
+  grid-column:1/3;
+  background:linear-gradient(135deg,var(--card) 0%,#081020 100%);
+  border:1px solid var(--border);
+  padding:1.6rem;
+  display:flex;flex-direction:column;gap:.4rem;
+}
+.hero-city{font-size:1.5rem;font-weight:800;letter-spacing:-.01em;}
+.hero-region{font-size:.8rem;color:var(--muted);font-family:var(--mono);}
+.hero-temp{font-size:5rem;font-weight:800;line-height:1;color:var(--accent);margin:.4rem 0;}
+.hero-cond{font-size:1rem;color:var(--text);}
+.hero-meta{display:flex;gap:1.4rem;margin-top:.8rem;flex-wrap:wrap;}
+.meta-item{display:flex;flex-direction:column;}
+.meta-key{font-size:.65rem;letter-spacing:.1em;color:var(--muted);font-family:var(--mono);}
+.meta-val{font-size:.9rem;font-family:var(--mono);font-weight:600;}
+
+/* ── CHART ──────────────────────────────────────────────────────── */
+.chart-card{grid-column:3/-1;}
+.chart-tabs{display:flex;gap:.4rem;margin-bottom:.8rem;}
+.tab{
+  font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;
+  padding:.25rem .6rem;border:1px solid var(--border);
+  background:transparent;color:var(--muted);cursor:pointer;transition:all .2s;
+}
+.tab.on{border-color:var(--accent);color:var(--accent);background:rgba(14,165,233,.08);}
+#chart-canvas{width:100%!important;height:190px!important;}
+
+/* ── LOG ────────────────────────────────────────────────────────── */
+.log-card{grid-column:1/3;max-height:260px;overflow:hidden;display:flex;flex-direction:column;}
+#log-list{
+  overflow-y:auto;flex:1;
+  font-family:var(--mono);font-size:.71rem;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+.log-row{
+  display:grid;
+  grid-template-columns:70px 65px 65px 65px 1fr;
+  gap:.6rem;padding:.3rem 0;
+  border-bottom:1px solid rgba(26,37,64,.5);
+}
+.log-ts{color:var(--muted);}
+.log-t{color:var(--hot);}
+.log-h{color:var(--accent);}
+.log-p{color:var(--green);}
+.log-cond{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.log-row.ev{color:var(--yellow);grid-template-columns:70px 1fr;}
+
+/* ── INFO ───────────────────────────────────────────────────────── */
+.info-card{grid-column:3/-1;}
+.info-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:.5rem 0;border-bottom:1px solid rgba(26,37,64,.5);
+  font-size:.78rem;
+}
+.info-row:last-child{border:none;}
+.ik{color:var(--muted);font-family:var(--mono);font-size:.7rem;}
+.iv{font-family:var(--mono);}
+.badge{
+  display:inline-block;padding:.12rem .45rem;font-size:.66rem;
+  letter-spacing:.06em;font-family:var(--mono);
+}
+.badge.ok{background:rgba(34,211,160,.1);color:var(--green);border:1px solid var(--green);}
+.badge.off{background:rgba(239,68,68,.1);color:var(--red);border:1px solid var(--red);}
+.badge.wait{background:rgba(234,179,8,.1);color:var(--yellow);border:1px solid var(--yellow);}
+
+/* ── ALERT ──────────────────────────────────────────────────────── */
+#alert{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  background:var(--red);color:#fff;font-family:var(--mono);
+  font-size:.78rem;letter-spacing:.06em;padding:.55rem 2rem;text-align:center;
+  transform:translateY(-100%);transition:transform .3s;
+}
+#alert.show{transform:translateY(0);}
+
+/* ── RESPONSIVE ─────────────────────────────────────────────────── */
+@media(max-width:900px){
+  main{grid-template-columns:1fr 1fr;}
+  .hero,.chart-card,.log-card,.info-card{grid-column:1/-1;}
+  .t-card,.h-card,.p-card,.w-card{grid-column:span 1;}
+}
+</style>
+</head>
+<body>
+
+<div id="alert">⚠ Weather data source offline — stream interrupted</div>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="login-box">
+    <h2>WEATHERCORE</h2>
+    <p>Real-Time Weather Dashboard</p>
+    <div class="field"><label>USERNAME</label>
+      <input id="u" type="text" value="admin"></div>
+    <div class="field"><label>PASSWORD</label>
+      <input id="p" type="password" value="weather123"
+             onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <button id="login-btn" onclick="doLogin()">SIGN IN →</button>
+    <div class="err" id="err">Invalid credentials</div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">WEATHER<em>CORE</em></div>
+  <div class="hdr-right">
+    <div class="pill"><span class="dot y" id="ws-dot"></span><span id="ws-lbl">Connecting</span></div>
+    <div class="pill"><span class="dot r" id="src-dot"></span><span id="src-lbl">Source Offline</span></div>
+    <span id="upd-lbl" style="color:var(--muted)">--:--:--</span>
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <div class="hero card-accent">
+    <div class="hero-city" id="h-city">—</div>
+    <div class="hero-region" id="h-region">—</div>
+    <div class="hero-temp" id="h-temp">--°</div>
+    <div class="hero-cond" id="h-cond">Waiting for data…</div>
+    <div class="hero-meta">
+      <div class="meta-item"><span class="meta-key">FEELS LIKE</span><span class="meta-val" id="h-fl">—</span></div>
+      <div class="meta-item"><span class="meta-key">WIND</span><span class="meta-val" id="h-wind">—</span></div>
+      <div class="meta-item"><span class="meta-key">UV INDEX</span><span class="meta-val" id="h-uv">—</span></div>
+      <div class="meta-item"><span class="meta-key">VISIBILITY</span><span class="meta-val" id="h-vis">—</span></div>
+      <div class="meta-item"><span class="meta-key">CLOUD</span><span class="meta-val" id="h-cloud">—</span></div>
+      <div class="meta-item"><span class="meta-key">PRECIP</span><span class="meta-val" id="h-precip">—</span></div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="card chart-card">
+    <div class="chart-tabs">
+      <button class="tab on" onclick="switchM('temperature',this)">TEMP</button>
+      <button class="tab"    onclick="switchM('humidity',this)">HUMIDITY</button>
+      <button class="tab"    onclick="switchM('pressure',this)">PRESSURE</button>
+    </div>
+    <canvas id="chart-canvas"></canvas>
+  </div>
+
+  <!-- Metric cards -->
+  <div class="card t-card card-accent"><div class="card-lbl">Temperature</div>
+    <div class="card-val" id="v-t">--<span class="card-unit">°C</span></div>
+    <div class="card-sub" id="s-t">—</div></div>
+
+  <div class="card h-card card-accent"><div class="card-lbl">Humidity</div>
+    <div class="card-val" id="v-h">--<span class="card-unit">%</span></div>
+    <div class="card-sub" id="s-h">—</div></div>
+
+  <div class="card p-card card-accent"><div class="card-lbl">Pressure</div>
+    <div class="card-val" id="v-p">--<span class="card-unit">hPa</span></div>
+    <div class="card-sub" id="s-p">—</div></div>
+
+  <div class="card w-card card-accent"><div class="card-lbl">Wind</div>
+    <div class="card-val" id="v-w">--<span class="card-unit">km/h</span></div>
+    <div class="card-sub" id="s-w">—</div></div>
+
+  <!-- Log -->
+  <div class="card log-card">
+    <div class="card-lbl">Live Data Log</div>
+    <div id="log-list"></div>
+  </div>
+
+  <!-- Info -->
+  <div class="card info-card">
+    <div class="card-lbl">System Status</div>
+    <div class="info-row"><span class="ik">DATA SOURCE</span><span id="i-src" class="badge wait">WAITING</span></div>
+    <div class="info-row"><span class="ik">WEBSOCKET</span>  <span id="i-ws"  class="badge wait">WAITING</span></div>
+    <div class="info-row"><span class="ik">WS CLIENTS</span> <span class="iv" id="i-cli">—</span></div>
+    <div class="info-row"><span class="ik">TOTAL READINGS</span><span class="iv" id="i-cnt">0</span></div>
+    <div class="info-row"><span class="ik">SENSOR ID</span>  <span class="iv" id="i-sid">—</span></div>
+    <div class="info-row"><span class="ik">LOCATION</span>   <span class="iv" id="i-loc">—</span></div>
+    <div class="info-row"><span class="ik">LOCAL TIME</span> <span class="iv" id="i-lt">—</span></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const WS_URL = "wss://localhost:8765";  // change to wss:// if TLS enabled
+const MAX_PTS = 60;
+let ws, token;
+let chartData = {labels:[], temperature:[], humidity:[], pressure:[]};
+let activeM = "temperature", chart, readCount = 0, alertTimer;
+
+// ── LOGIN ─────────────────────────────────────────────────────────────────────
+function doLogin(){
+  document.getElementById("login-btn").textContent = "Connecting…";
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => ws.send(JSON.stringify({type:"login",
+    username:document.getElementById("u").value,
+    password:document.getElementById("p").value}));
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if(m.type === "auth_ok"){
+      token = m.token;
+      document.getElementById("login").classList.add("gone");
+      initChart();
+      ws.onmessage = onMsg;
+      ws.onclose   = reconnect;
+      setWs(true);
+    } else if(m.error){
+      document.getElementById("err").style.display="block";
+      document.getElementById("login-btn").textContent = "SIGN IN →";
+      ws.close();
+    }
+  };
+  ws.onerror = ()=>{document.getElementById("err").style.display="block";
+    document.getElementById("login-btn").textContent = "SIGN IN →";};
+}
+
+// ── CHART ─────────────────────────────────────────────────────────────────────
+const COLORS = {
+  temperature:{border:"#f97316",bg:"rgba(249,115,22,.12)"},
+  humidity:   {border:"#0ea5e9",bg:"rgba(14,165,233,.12)"},
+  pressure:   {border:"#22d3a0",bg:"rgba(34,211,160,.12)"},
+};
+
+function initChart(){
+  chart = new Chart(document.getElementById("chart-canvas").getContext("2d"),{
+    type:"line",
+    data:{labels:chartData.labels,datasets:[{
+      data:chartData.temperature,
+      borderColor:COLORS.temperature.border,
+      backgroundColor:COLORS.temperature.bg,
+      borderWidth:2,pointRadius:2,tension:.4,fill:true
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:"#4d6080",font:{family:"JetBrains Mono",size:9},maxTicksLimit:8},
+           grid:{color:"#1a2540"}},
+        y:{ticks:{color:"#4d6080",font:{family:"JetBrains Mono",size:9}},
+           grid:{color:"#1a2540"}}
+      }
+    }
+  });
+}
+
+function switchM(m, btn){
+  activeM = m;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
+  btn.classList.add("on");
+  if(!chart)return;
+  chart.data.datasets[0].data = chartData[m];
+  chart.data.datasets[0].borderColor = COLORS[m].border;
+  chart.data.datasets[0].backgroundColor = COLORS[m].bg;
+  chart.update();
+}
+
+// ── MESSAGES ──────────────────────────────────────────────────────────────────
+function onMsg(e){
+  const m = JSON.parse(e.data);
+  if(m.type==="history")   { m.data.forEach(r => applyR(r, false)); return; }
+  if(m.type==="reading")   { applyR(m, true); return; }
+  if(m.type==="server_status"){ applyStatus(m); return; }
+  if(m.type==="fetcher_offline"){ setSrc(false); showAlert(); addEvt("⚠ Data source went offline"); }
+}
+
+function applyR(r, srcOnline = true){
+  const ts = new Date(r.local_time||r.timestamp||Date.now())
+               .toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+
+  // Hero
+  $("h-city",  `${r.city||"—"}`);
+  $("h-region",`${r.region||""}, ${r.country||""}`);
+  $("h-temp",  `${(r.temperature||0).toFixed(1)}°`);
+  $("h-cond",  r.condition||"—");
+  $("h-fl",    `${(r.feels_like||0).toFixed(1)}°C`);
+  $("h-wind",  `${r.wind_kph||0} km/h ${r.wind_dir||""}`);
+  $("h-uv",    r.uv_index??"-");
+  $("h-vis",   `${r.visibility||0} km`);
+  $("h-cloud", `${r.cloud_pct||0}%`);
+  $("h-precip",`${r.precip_mm||0} mm`);
+
+  // Metric cards
+  $("v-t", `${(r.temperature||0).toFixed(1)}<span class="card-unit">°C</span>`);
+  $("v-h", `${r.humidity||0}<span class="card-unit">%</span>`);
+  $("v-p", `${(r.pressure||0).toFixed(1)}<span class="card-unit">hPa</span>`);
+  $("v-w", `${r.wind_kph||0}<span class="card-unit">km/h</span>`);
+  $("s-t",  heatLabel(r.temperature));
+  $("s-h",  humLabel(r.humidity));
+  $("s-p",  presLabel(r.pressure));
+  $("s-w",  `Direction: ${r.wind_dir||"—"}`);
+
+  // Chart
+  chartData.labels.push(ts);
+  ["temperature","humidity","pressure"].forEach(k=>chartData[k].push(r[k]||0));
+  if(chartData.labels.length>MAX_PTS){
+    chartData.labels.shift();
+    ["temperature","humidity","pressure"].forEach(k=>chartData[k].shift());
+  }
+  if(chart){ chart.data.datasets[0].data=chartData[activeM]; chart.data.labels=chartData.labels; chart.update("none"); }
+
+  // Log
+  addRow(ts, r);
+
+  // Info
+  readCount++;
+  $("i-cnt", readCount);
+  $("i-sid", r.sensor_id||"—");
+  $("i-loc", `${r.city||"—"}, ${r.country||"—"}`);
+  $("i-lt",  r.local_time||"—");
+  $("upd-lbl", ts);
+  if(srcOnline) setSrc(true);
+}
+
+function applyStatus(m){
+  setSrc(m.fetcher_connected);
+  $("i-cli", m.ws_client_count??"-");
+  $("i-cnt", m.reading_count??readCount);
+  if(m.latest && m.latest.temperature) applyR(m.latest, m.fetcher_connected);
+}
+
+// ── DOM HELPERS ───────────────────────────────────────────────────────────────
+function $(id,html){ document.getElementById(id).innerHTML = html; }
+
+function addRow(ts, r){
+  const el = document.createElement("div");
+  el.className = "log-row";
+  el.innerHTML = `<span class="log-ts">${ts}</span>
+    <span class="log-t">T:${(r.temperature||0).toFixed(1)}°</span>
+    <span class="log-h">H:${r.humidity||0}%</span>
+    <span class="log-p">P:${(r.pressure||0).toFixed(0)}</span>
+    <span class="log-cond">${r.condition||""}</span>`;
+  const c = document.getElementById("log-list");
+  c.prepend(el);
+  while(c.children.length>120) c.removeChild(c.lastChild);
+}
+function addEvt(msg){
+  const el = document.createElement("div");
+  el.className = "log-row ev";
+  el.innerHTML = `<span class="log-ts">${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span><span>${msg}</span>`;
+  document.getElementById("log-list").prepend(el);
+}
+
+function setWs(ok){
+  document.getElementById("ws-dot").className = `dot ${ok?"g":"r"}`;
+  document.getElementById("ws-lbl").textContent = ok?"WS Online":"WS Offline";
+  setBadge("i-ws", ok?"ONLINE":"OFFLINE", ok?"ok":"off");
+}
+function setSrc(ok){
+  document.getElementById("src-dot").className = `dot ${ok?"g":"r"}`;
+  document.getElementById("src-lbl").textContent = ok?"Source Online":"Source Offline";
+  setBadge("i-src", ok?"ONLINE":"OFFLINE", ok?"ok":"off");
+}
+function setBadge(id, text, cls){
+  const el = document.getElementById(id);
+  el.textContent = text; el.className = `badge ${cls}`;
+}
+function showAlert(){
+  const b = document.getElementById("alert");
+  b.classList.add("show");
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(()=>b.classList.remove("show"), 7000);
+}
+
+function heatLabel(t){ if(t<15) return "Cold"; if(t<22) return "Cool"; if(t<28) return "Comfortable"; if(t<34) return "Warm"; return "Hot"; }
+function humLabel(h){  if(h<30) return "Dry";  if(h<60) return "Comfortable"; if(h<80) return "Humid"; return "Very Humid"; }
+function presLabel(p){ if(p<1000) return "Low pressure"; if(p<1020) return "Normal"; return "High pressure"; }
+
+function reconnect(){
+  setWs(false);
+  setTimeout(()=>{
+    ws = new WebSocket(WS_URL);
+    ws.onopen = ()=>{ ws.send(JSON.stringify({type:"auth",token})); };
+    ws.onmessage = e=>{
+      const m=JSON.parse(e.data);
+      if(m.type==="auth_ok"){ setWs(true); ws.onmessage=onMsg; ws.onclose=reconnect; }
+    };
+    ws.onerror = ()=>setTimeout(reconnect,4000);
+  }, 3500);
+}
+</script>
+</body>
+</html>

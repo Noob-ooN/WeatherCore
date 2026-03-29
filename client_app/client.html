@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeatherCore — Client View</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@300;400;600&display=swap');
+
+:root {
+  --bg:        #03060e;
+  --surf:      #080d1c;
+  --card:      #0c1225;
+  --border:    #162040;
+  --accent:    #38bdf8;
+  --hot:       #fb923c;
+  --cool:      #34d399;
+  --purple:    #a78bfa;
+  --yellow:    #fbbf24;
+  --text:      #dbeafe;
+  --muted:     #3d5a80;
+  --red:       #f87171;
+  --mono:      'JetBrains Mono', monospace;
+  --body:      'Outfit', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  min-height: 100vh;
+}
+
+/* animated aurora background */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 40% at 20% 0%, rgba(56,189,248,.06) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 100%, rgba(167,139,250,.05) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+/* ── LOGIN ──────────────────────────────────────────────────────────────── */
+#login {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(3,6,14,.97);
+  transition: opacity .3s;
+}
+#login.gone { opacity: 0; pointer-events: none; }
+
+.login-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent);
+  padding: 2.4rem 2rem;
+  width: 340px;
+}
+.login-box h2 {
+  font-family: var(--mono); font-size: .95rem; letter-spacing: .16em;
+  color: var(--accent); margin-bottom: .25rem;
+}
+.login-box p { font-size: .78rem; color: var(--muted); font-family: var(--mono); margin-bottom: 1.8rem; }
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-size: .68rem; letter-spacing: .1em; color: var(--muted); font-family: var(--mono); margin-bottom: .35rem; }
+.field input {
+  width: 100%; background: var(--surf); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--mono); font-size: .88rem;
+  padding: .6rem .85rem; outline: none; transition: border-color .2s;
+}
+.field input:focus { border-color: var(--accent); }
+#login-btn {
+  width: 100%; background: var(--accent); color: #000;
+  font-family: var(--mono); font-size: .78rem; letter-spacing: .12em;
+  font-weight: 700; border: none; padding: .72rem; cursor: pointer;
+  transition: background .2s;
+}
+#login-btn:hover { background: #0ea5e9; }
+.err { color: var(--red); font-size: .75rem; margin-top: .7rem; font-family: var(--mono); display: none; }
+
+/* ── HEADER ─────────────────────────────────────────────────────────────── */
+header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .9rem 2rem;
+  border-bottom: 1px solid var(--border);
+  background: rgba(8,13,28,.95); backdrop-filter: blur(8px);
+}
+.logo { font-family: var(--mono); font-size: .9rem; letter-spacing: .14em; }
+.logo em { color: var(--accent); font-style: normal; }
+.logo small { font-size: .65rem; color: var(--muted); margin-left: .6rem; letter-spacing: .06em; }
+
+.hdr-pills { display: flex; gap: .8rem; align-items: center; }
+.pill {
+  display: flex; align-items: center; gap: .4rem;
+  background: var(--card); border: 1px solid var(--border);
+  padding: .22rem .65rem; font-family: var(--mono); font-size: .67rem; letter-spacing: .05em;
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot.g { background: var(--cool); box-shadow: 0 0 6px var(--cool); animation: pulse 2s infinite; }
+.dot.r { background: var(--red); }
+.dot.y { background: var(--yellow); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+#last-ts { font-family: var(--mono); font-size: .7rem; color: var(--muted); }
+
+/* ── LAYOUT ─────────────────────────────────────────────────────────────── */
+main {
+  position: relative; z-index: 1;
+  max-width: 1200px; margin: 0 auto;
+  padding: 1.6rem 1.4rem;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  grid-template-rows: auto auto;
+  gap: 1.2rem;
+}
+
+/* ── HERO PANEL (left column, spans 2 rows) ─────────────────────────────── */
+.hero {
+  grid-row: 1 / 3;
+  background: linear-gradient(160deg, var(--card) 0%, #060a18 100%);
+  border: 1px solid var(--border);
+  padding: 2rem 1.8rem;
+  display: flex; flex-direction: column; gap: .6rem;
+}
+.hero-location { font-size: 1.5rem; font-weight: 800; }
+.hero-country  { font-size: .8rem; color: var(--muted); font-family: var(--mono); margin-top: -.3rem; }
+.hero-time     { font-size: .75rem; color: var(--muted); font-family: var(--mono); }
+
+.temp-row { display: flex; align-items: flex-end; gap: .2rem; margin: .8rem 0 .2rem; }
+.temp-big { font-size: 6rem; font-weight: 800; line-height: 1; color: var(--accent); }
+.temp-unit { font-size: 1.8rem; color: var(--muted); padding-bottom: .8rem; }
+.condition { font-size: 1.15rem; font-weight: 600; color: var(--text); }
+.feels     { font-size: .82rem; color: var(--muted); font-family: var(--mono); margin-top: .1rem; }
+
+.divider { height: 1px; background: var(--border); margin: .8rem 0; }
+
+/* detail grid inside hero */
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.detail-item { background: var(--surf); border: 1px solid var(--border); padding: .7rem .9rem; }
+.d-key { font-size: .62rem; letter-spacing: .1em; color: var(--muted); font-family: var(--mono); margin-bottom: .3rem; }
+.d-val { font-size: .98rem; font-weight: 600; font-family: var(--mono); }
+
+/* ── RIGHT COLUMN TOP — metric strip ───────────────────────────────────── */
+.metric-strip {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: .9rem;
+}
+.mcard {
+  background: var(--card); border: 1px solid var(--border);
+  padding: 1.1rem 1.2rem; position: relative;
+}
+.mcard::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+.mc-t::before { background: var(--hot); }
+.mc-h::before { background: var(--accent); }
+.mc-p::before { background: var(--cool); }
+.mc-w::before { background: var(--purple); }
+.mcard-lbl { font-family: var(--mono); font-size: .62rem; letter-spacing: .12em; color: var(--muted); margin-bottom: .5rem; }
+.mcard-val { font-family: var(--mono); font-size: 1.9rem; font-weight: 700; line-height: 1; }
+.mcard-unit { font-size: .8rem; color: var(--muted); margin-left: .15rem; }
+.mcard-sub { font-size: .72rem; color: var(--muted); margin-top: .35rem; }
+.mc-t .mcard-val { color: var(--hot); }
+.mc-h .mcard-val { color: var(--accent); }
+.mc-p .mcard-val { color: var(--cool); }
+.mc-w .mcard-val { color: var(--purple); }
+
+/* ── RIGHT COLUMN BOTTOM — chart + log ─────────────────────────────────── */
+.bottom-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem;
+}
+
+.panel {
+  background: var(--card); border: 1px solid var(--border);
+  padding: 1.2rem 1.3rem;
+  display: flex; flex-direction: column;
+}
+.panel-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: .9rem;
+}
+.panel-title { font-family: var(--mono); font-size: .66rem; letter-spacing: .12em; color: var(--muted); }
+.tabs { display: flex; gap: .35rem; }
+.tab {
+  font-family: var(--mono); font-size: .62rem; letter-spacing: .07em;
+  padding: .22rem .55rem; border: 1px solid var(--border);
+  background: transparent; color: var(--muted); cursor: pointer; transition: all .18s;
+}
+.tab.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.07); }
+
+#chart-canvas { width: 100% !important; height: 170px !important; }
+
+/* log */
+#log-wrap {
+  flex: 1; overflow-y: auto; max-height: 220px;
+  font-family: var(--mono); font-size: .7rem;
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.log-row {
+  display: grid; grid-template-columns: 54px 62px 52px 52px 1fr;
+  gap: .5rem; padding: .3rem 0;
+  border-bottom: 1px solid rgba(22,32,64,.5);
+}
+.l-ts   { color: var(--muted); }
+.l-t    { color: var(--hot); }
+.l-h    { color: var(--accent); }
+.l-p    { color: var(--cool); }
+.l-c    { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-evt{ color: var(--yellow); grid-template-columns: 54px 1fr; }
+
+/* ── ALERT ──────────────────────────────────────────────────────────────── */
+#alert-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  background: var(--red); color: #000; font-family: var(--mono);
+  font-size: .76rem; letter-spacing: .07em;
+  padding: .55rem; text-align: center;
+  transform: translateY(-110%); transition: transform .3s;
+}
+#alert-bar.show { transform: translateY(0); }
+
+/* ── RESPONSIVE ─────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  main { grid-template-columns: 1fr; }
+  .hero { grid-row: auto; }
+  .metric-strip { grid-template-columns: 1fr 1fr; }
+  .bottom-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .metric-strip { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ALERT -->
+<div id="alert-bar">⚠  Weather data source went offline — waiting to reconnect</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">WEATHER<em>CORE</em> <small>CLIENT VIEW</small></div>
+  <div class="hdr-pills">
+    <div class="pill"><span class="dot y" id="ws-dot"></span><span id="ws-lbl">Connecting…</span></div>
+    <div class="pill"><span class="dot r" id="src-dot"></span><span id="src-lbl">Source Offline</span></div>
+    <span id="last-ts">—</span>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-location" id="h-city">Udupi</div>
+    <div class="hero-country"  id="h-country">Karnataka, India</div>
+    <div class="hero-time"     id="h-time">—</div>
+
+    <div class="temp-row">
+      <div class="temp-big" id="h-temp">--</div>
+      <div class="temp-unit">°C</div>
+    </div>
+    <div class="condition" id="h-cond">Waiting for data…</div>
+    <div class="feels"     id="h-feels">—</div>
+
+    <div class="divider"></div>
+
+    <div class="detail-grid">
+      <div class="detail-item">
+        <div class="d-key">HUMIDITY</div>
+        <div class="d-val" id="d-hum">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="d-key">PRESSURE</div>
+        <div class="d-val" id="d-pres">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="d-key">WIND</div>
+        <div class="d-val" id="d-wind">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="d-key">WIND DIR</div>
+        <div class="d-val" id="d-wdir">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="d-key">UV INDEX</div>
+        <div class="d-val" id="d-uv">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="d-key">VISIBILITY</div>
+        <div class="d-val" id="d-vis">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="d-key">CLOUD COVER</div>
+        <div class="d-val" id="d-cloud">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="d-key">PRECIPITATION</div>
+        <div class="d-val" id="d-precip">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT — metric strip -->
+  <div class="metric-strip">
+    <div class="mcard mc-t">
+      <div class="mcard-lbl">TEMPERATURE</div>
+      <div class="mcard-val" id="m-t">--<span class="mcard-unit">°C</span></div>
+      <div class="mcard-sub" id="ms-t">—</div>
+    </div>
+    <div class="mcard mc-h">
+      <div class="mcard-lbl">HUMIDITY</div>
+      <div class="mcard-val" id="m-h">--<span class="mcard-unit">%</span></div>
+      <div class="mcard-sub" id="ms-h">—</div>
+    </div>
+    <div class="mcard mc-p">
+      <div class="mcard-lbl">PRESSURE</div>
+      <div class="mcard-val" id="m-p">--<span class="mcard-unit">hPa</span></div>
+      <div class="mcard-sub" id="ms-p">—</div>
+    </div>
+    <div class="mcard mc-w">
+      <div class="mcard-lbl">WIND SPEED</div>
+      <div class="mcard-val" id="m-w">--<span class="mcard-unit">km/h</span></div>
+      <div class="mcard-sub" id="ms-w">—</div>
+    </div>
+  </div>
+
+  <!-- RIGHT — chart + log -->
+  <div class="bottom-row">
+
+    <!-- Chart -->
+    <div class="panel">
+      <div class="panel-hdr">
+        <span class="panel-title">TREND (LAST 60 READINGS)</span>
+        <div class="tabs">
+          <button class="tab on" onclick="switchM('temperature',this)">TEMP</button>
+          <button class="tab"    onclick="switchM('humidity',this)">HUM</button>
+          <button class="tab"    onclick="switchM('pressure',this)">PRES</button>
+        </div>
+      </div>
+      <canvas id="chart-canvas"></canvas>
+    </div>
+
+    <!-- Log -->
+    <div class="panel">
+      <div class="panel-hdr">
+        <span class="panel-title">LIVE READING LOG</span>
+      </div>
+      <div id="log-wrap">
+        <div class="log-row" style="color:var(--muted);font-size:.65rem;border:none">
+          <span>TIME</span><span>TEMP</span><span>HUM</span><span>PRES</span><span>CONDITION</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ── CONFIG ───────────────────────────────────────────────────────────────────
+const WS_URL  = "wss://localhost:8765";   // change to wss:// if TLS enabled
+const MAX_PTS = 60;
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let ws, token, chart;
+let activeM = "temperature";
+let cData   = { labels: [], temperature: [], humidity: [], pressure: [] };
+let alertTm;
+
+// ── LOGIN ────────────────────────────────────────────────────────────────────
+function doLogin() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => ws.send(JSON.stringify({
+    type: "login",
+    username: "admin",
+    password: "weather123"
+  }));
+
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === "auth_ok") {
+      token = m.token;
+      initChart();
+      ws.onmessage = onMessage;
+      ws.onclose   = doReconnect;
+      setWS(true);
+    } else if (m.error) {
+      console.error("Login failed:", m.error);
+      ws.close();
+    }
+  };
+  ws.onerror = () => {
+    console.error("WebSocket error while logging in");
+  };
+}
+
+// ── CHART ────────────────────────────────────────────────────────────────────
+const META = {
+  temperature: { color: "#fb923c", fill: "rgba(251,146,60,.1)" },
+  humidity:    { color: "#38bdf8", fill: "rgba(56,189,248,.1)" },
+  pressure:    { color: "#34d399", fill: "rgba(52,211,153,.1)" },
+};
+
+function initChart() {
+  const ctx = document.getElementById("chart-canvas").getContext("2d");
+  chart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: cData.labels,
+      datasets: [{
+        data: cData.temperature,
+        borderColor: META.temperature.color,
+        backgroundColor: META.temperature.fill,
+        borderWidth: 2, pointRadius: 2, tension: 0.4, fill: true
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#3d5a80", font: { family: "JetBrains Mono", size: 9 }, maxTicksLimit: 7 }, grid: { color: "#162040" } },
+        y: { ticks: { color: "#3d5a80", font: { family: "JetBrains Mono", size: 9 } }, grid: { color: "#162040" } }
+      }
+    }
+  });
+}
+
+function switchM(m, btn) {
+  activeM = m;
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("on"));
+  btn.classList.add("on");
+  if (!chart) return;
+  chart.data.datasets[0].data = cData[m];
+  chart.data.datasets[0].borderColor = META[m].color;
+  chart.data.datasets[0].backgroundColor = META[m].fill;
+  chart.update();
+}
+
+// ── MESSAGES ─────────────────────────────────────────────────────────────────
+function onMessage(e) {
+  const m = JSON.parse(e.data);
+  if      (m.type === "history")        m.data.forEach(applyReading);
+  else if (m.type === "reading")        applyReading(m);
+  else if (m.type === "server_status")  { if (m.latest?.temperature) applyReading(m.latest); setSrc(m.fetcher_connected); }
+  else if (m.type === "fetcher_offline"){ setSrc(false); triggerAlert(); addEvent("⚠ Weather source went offline"); }
+}
+
+function applyReading(r) {
+  if (!r || r.temperature == null) return;
+
+  const ts = (() => {
+    try { return new Date(r.local_time || r.timestamp).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}); }
+    catch { return "--:--"; }
+  })();
+
+  // ── Hero ──────────────────────────────────────────────────────────────────
+  set("h-city",    r.city    || "Udupi");
+  set("h-country", `${r.region || ""}, ${r.country || "India"}`);
+  set("h-time",    `Local time: ${r.local_time || "—"}`);
+  set("h-temp",    (r.temperature || 0).toFixed(1));
+  set("h-cond",    r.condition || "—");
+  set("h-feels",   `Feels like ${(r.feels_like || 0).toFixed(1)}°C`);
+  set("d-hum",     `${r.humidity ?? "—"}%`);
+  set("d-pres",    `${(r.pressure || 0).toFixed(1)} hPa`);
+  set("d-wind",    `${r.wind_kph ?? "—"} km/h`);
+  set("d-wdir",    r.wind_dir || "—");
+  set("d-uv",      r.uv_index ?? "—");
+  set("d-vis",     `${r.visibility ?? "—"} km`);
+  set("d-cloud",   `${r.cloud_pct ?? "—"}%`);
+  set("d-precip",  `${r.precip_mm ?? "0"} mm`);
+
+  // ── Metric cards ─────────────────────────────────────────────────────────
+  set("m-t", `${(r.temperature||0).toFixed(1)}<span class="mcard-unit">°C</span>`);
+  set("m-h", `${r.humidity??'--'}<span class="mcard-unit">%</span>`);
+  set("m-p", `${(r.pressure||0).toFixed(0)}<span class="mcard-unit">hPa</span>`);
+  set("m-w", `${r.wind_kph??'--'}<span class="mcard-unit">km/h</span>`);
+  set("ms-t", heatLabel(r.temperature));
+  set("ms-h", humLabel(r.humidity));
+  set("ms-p", presLabel(r.pressure));
+  set("ms-w", `Direction: ${r.wind_dir || "—"}`);
+
+  // ── Chart ─────────────────────────────────────────────────────────────────
+  cData.labels.push(ts);
+  cData.temperature.push(r.temperature || 0);
+  cData.humidity.push(r.humidity || 0);
+  cData.pressure.push(r.pressure || 0);
+  if (cData.labels.length > MAX_PTS) {
+    cData.labels.shift();
+    ["temperature","humidity","pressure"].forEach(k => cData[k].shift());
+  }
+  if (chart) {
+    chart.data.datasets[0].data   = cData[activeM];
+    chart.data.labels             = cData.labels;
+    chart.update("none");
+  }
+
+  // ── Log ───────────────────────────────────────────────────────────────────
+  const row = document.createElement("div");
+  row.className = "log-row";
+  row.innerHTML = `<span class="l-ts">${ts}</span>
+    <span class="l-t">${(r.temperature||0).toFixed(1)}°</span>
+    <span class="l-h">${r.humidity??'--'}%</span>
+    <span class="l-p">${(r.pressure||0).toFixed(0)}</span>
+    <span class="l-c">${r.condition||''}</span>`;
+  const log = document.getElementById("log-wrap");
+  // insert after header row
+  log.children[0]
+    ? log.insertBefore(row, log.children[1] || null)
+    : log.appendChild(row);
+  while (log.children.length > 81) log.removeChild(log.lastChild);
+
+  set("last-ts", ts);
+  setSrc(true);
+}
+
+function addEvent(msg) {
+  const row = document.createElement("div");
+  row.className = "log-row log-evt";
+  row.innerHTML = `<span class="l-ts">${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span><span>${msg}</span>`;
+  const log = document.getElementById("log-wrap");
+  log.insertBefore(row, log.children[1] || null);
+}
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function set(id, html) { document.getElementById(id).innerHTML = html; }
+
+function setWS(ok) {
+  document.getElementById("ws-dot").className = `dot ${ok ? "g" : "r"}`;
+  document.getElementById("ws-lbl").textContent = ok ? "Connected" : "Offline";
+}
+function setSrc(ok) {
+  document.getElementById("src-dot").className = `dot ${ok ? "g" : "r"}`;
+  document.getElementById("src-lbl").textContent = ok ? "Live Data" : "Source Offline";
+}
+function triggerAlert() {
+  const b = document.getElementById("alert-bar");
+  b.classList.add("show");
+  clearTimeout(alertTm);
+  alertTm = setTimeout(() => b.classList.remove("show"), 7000);
+}
+function doReconnect() {
+  setWS(false);
+  setTimeout(() => {
+    ws = new WebSocket(WS_URL);
+    ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token }));
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.type === "auth_ok") { setWS(true); ws.onmessage = onMessage; ws.onclose = doReconnect; }
+    };
+    ws.onerror = () => setTimeout(doReconnect, 4000);
+  }, 3500);
+}
+
+document.addEventListener("DOMContentLoaded", doLogin);
+
+function heatLabel(t) { if(t<15) return "Cold"; if(t<22) return "Cool"; if(t<28) return "Comfortable"; if(t<34) return "Warm"; return "Hot 🌡"; }
+function humLabel(h)  { if(h<30) return "Dry"; if(h<60) return "Comfortable"; if(h<80) return "Humid"; return "Very Humid"; }
+function presLabel(p) { if(p<1000) return "Low pressure"; if(p<1020) return "Normal"; return "High pressure"; }
+</script>
+</body>
+</html>

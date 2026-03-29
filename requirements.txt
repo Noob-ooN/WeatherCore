@@ -1,0 +1,10 @@
+# WeatherCore — Python Dependencies
+# Run: pip install -r requirements.txt
+
+websockets>=12.0       # WebSocket server (asyncio)
+PyJWT>=2.8.0           # JWT tokens for WebSocket auth
+bcrypt>=4.1.0          # Password hashing
+requests>=2.31.0       # WeatherAPI HTTP calls (weather_fetcher)
+
+# sqlite3, ssl, asyncio, struct, socket — all Python stdlib
+# No extra packages needed for the browser HTML pages
