@@ -5,7 +5,7 @@
 
 # ── WeatherAPI.com ────────────────────────────────────────────────────────────
 # Get your free key at: https://www.weatherapi.com/signup.aspx
-WEATHER_API_KEY  = "828f60111a1e4bf989c183620262803"      # ← paste your key here
+WEATHER_API_KEY  = "Your-Key"      # ← paste your key here
 WEATHER_LOCATION = "Udupi"                  # city name, lat/lon, or zip code
 FETCH_INTERVAL   = 10                        # seconds between API polls
 
